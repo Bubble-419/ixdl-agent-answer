@@ -1,88 +1,21 @@
-# ixdl-agent-answer
+# IxDL Agent Answer
 
-基于《交互设计语言 (IxDL)》的结构化问答技能。自动对读者提问进行意图分类，按预设框架输出回答，严格基于书本内容。
+A Claude Code skill for structured, theory-grounded analysis of interaction design. Answers questions based on the framework from 《交互设计语言》(IxDL) by Luo Tao, covering interaction mechanisms (交互机制), control forms (控件形态), and basic properties.
 
-## 依赖
+## How it works
 
-本技能**需要配合 ixdl-interaction-design 知识库**才能工作。知识库包含：
+This skill classifies user questions into one of 16 intent types and responds using a structured output framework, with strict citation of the source book.
 
-```
-ixdl-interaction-design/
-├── chapters/
-│   ├── ch01-prologue.md
-│   ├── ch02-basic-mechanisms.md
-│   ├── ch03-combination-extension.md
-│   ├── ch04-control-forms.md
-│   ├── ch05-meaning-multimodal.md
-│   ├── ch06-perspective.md
-│   ├── ch07-framework.md
-│   └── ch08-practice.md
-├── glossary.md
-├── patterns.md
-├── cheatsheet.md
-└── SKILL.md
-```
+## Dependencies
 
-以及原始书籍 .docx 文件：
+This skill requires the IxDL knowledge base placed at `.codex-skills/ixdl-interaction-design/`, including:
 
-- `1 序篇：基础概念.docx`
-- `2 第一二篇：交互机制.docx`
-- `3第三四篇：控件形态.docx`
-- `4 视角.docx`
-- `6 框架.docx`
-- `7 实践.docx`
+- `chapters/` — Chapter summaries
+- `glossary.md`, `patterns.md`, `cheatsheet.md` — Reference files
+- Original `.docx` files — Full book content (not included)
 
-## 版权说明
+## Usage
 
-**知识库文件（chapters/、原始 .docx）因包含《交互设计语言》书籍内容，受版权保护，不上传至此仓库。** 请自行从合法渠道获取书籍后，使用配套工具生成知识库。
-
-## 安装
-
-1. 确保已安装 Claude Code
-2. 准备好 ixdl-interaction-design 知识库（置于项目 `.codex-skills/` 目录下）
-3. 安装本技能：
-
-```bash
-# 从 .skill 文件安装
-claude plugin install ixdl-agent-answer.skill
-
-# 或手动安装：将 SKILL.md 放到项目或用户的 skills 目录
-mkdir -p .codex-skills/ixdl-agent-answer
-cp SKILL.md .codex-skills/ixdl-agent-answer/
-```
-
-## 目录结构（安装后）
-
-```
-.codex-skills/
-├── ixdl-interaction-design/   ← 知识库（需自行准备，不上传）
-│   ├── chapters/
-│   ├── glossary.md
-│   ├── patterns.md
-│   ├── cheatsheet.md
-│   └── SKILL.md
-└── ixdl-agent-answer/         ← 本技能
-    └── SKILL.md
-```
-
-## 使用
-
-安装后自动触发。直接向 Claude 提出 IxDL 相关的交互设计问题即可，例如：
-
-- "什么是缓冲式越界切换？"
-- "捏合缩放和双击缩放各有什么优劣？"
-- "帮我分析一下小红书双击点赞这个交互"
-- "我们 App 里用户经常误触删除按钮，怎么优化？"
-
-也可手动调用：`/ixdl-agent-answer`
-
-## 能力
-
-- 16 种意图自动分类
-- 每种意图对应结构化输出框架
-- 严格基于书本内容，边界外明确告知
-- 支持中英文查询
-
-## 许可
-
-MIT
+1. Install as a Claude Code skill
+2. Ensure the IxDL knowledge base is available at the expected path
+3. Ask any question about IxDL concepts — the skill triggers automatically in both Chinese and English

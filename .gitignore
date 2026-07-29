@@ -4,5 +4,14 @@ ixdl-interaction-design/
 # 原始书籍文件
 *.docx
 
+# Workspace（本地测试用）
+IxDL-agent-answer-workspace/
+
+# Python
+__pycache__/
+*.pyc
+.env
+venv/
+
 # macOS
 .DS_Store
