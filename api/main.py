@@ -1,7 +1,7 @@
 """
 IxDL Agent Answer — FastAPI 封装
 
-把 SKILL.md 作为 system prompt 注入，调用 Claude API 回答交互设计问题。
+把 SKILL.md 作为 system prompt 注入，调用 DeepSeek API 回答交互设计问题。
 启动: uvicorn api.main:app --reload
 文档: http://localhost:8000/docs
 """
@@ -10,34 +10,33 @@ import os
 from pathlib import Path
 from typing import AsyncGenerator
 
-import anthropic
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
+from openai import OpenAI
 from pydantic import BaseModel, Field
 
 # ── 加载环境变量 ──────────────────────────────────────────────
 load_dotenv()
 
-API_KEY = os.getenv("ANTHROPIC_API_KEY")
-MODEL = os.getenv("MODEL", "claude-opus-4-7")
+API_KEY = os.getenv("DEEPSEEK_API_KEY")
+API_BASE = os.getenv("DEEPSEEK_API_BASE", "https://api.deepseek.com")
+MODEL = os.getenv("MODEL", "deepseek-chat")
 KNOWLEDGE_BASE_PATH = os.getenv("KNOWLEDGE_BASE_PATH", "")
 
 # ── 路径解析 ──────────────────────────────────────────────────
-SKILL_DIR = Path(__file__).resolve().parent.parent  # ixdl-agent-answer/
+SKILL_DIR = Path(__file__).resolve().parent.parent
 SKILL_MD = SKILL_DIR / "SKILL.md"
 
 # ── 构建 system prompt ────────────────────────────────────────
 
 def _load_skill_md() -> str:
-    """加载 SKILL.md 内容。"""
     if not SKILL_MD.exists():
         raise FileNotFoundError(f"SKILL.md not found at {SKILL_MD}")
     return SKILL_MD.read_text(encoding="utf-8")
 
 
 def _load_knowledge_base(base_path: str) -> dict[str, str]:
-    """加载知识库章节摘要，返回 {文件名: 内容} 映射。"""
     chapters = {}
     kb = Path(base_path)
     if not kb.exists():
@@ -57,11 +56,6 @@ def _load_knowledge_base(base_path: str) -> dict[str, str]:
 
 
 def build_system_prompt() -> str:
-    """
-    构建完整的 system prompt：
-    1. SKILL.md 的指令（去掉文件读取指令，因为 API 模式下 Claude 无法读取文件）
-    2. 如果知识库可用，内联章节摘要
-    """
     skill = _load_skill_md()
     chapters = _load_knowledge_base(KNOWLEDGE_BASE_PATH)
 
@@ -86,25 +80,24 @@ def build_system_prompt() -> str:
 
 SYSTEM_PROMPT = build_system_prompt()
 
-client = anthropic.Anthropic(api_key=API_KEY)
+client = OpenAI(api_key=API_KEY, base_url=API_BASE)
 
 
 # ── 请求/响应模型 ─────────────────────────────────────────────
 
 class ChatRequest(BaseModel):
     question: str = Field(
-        ..., description="用户的交互设计问题",
-        examples=["什么是缓冲式越界切换？",
-                  "捏合缩放和双击缩放各有什么优劣？"]
+        ...,
+        description="用户的交互设计问题",
+        examples=["什么是缓冲式越界切换？", "捏合缩放和双击缩放各有什么优劣？"],
     )
     model: str | None = Field(
         default=None,
-        description="覆盖默认模型，如 claude-sonnet-4-6",
-        examples=[None, "claude-sonnet-4-6"]
+        description="覆盖默认模型，如 deepseek-reasoner",
+        examples=[None, "deepseek-reasoner"],
     )
-    max_tokens: int = Field(default=16000, ge=1, le=128000)
+    max_tokens: int = Field(default=4096, ge=1, le=65536)
     stream: bool = Field(default=False, description="是否流式返回")
-    effort: str = Field(default="high", pattern="^(low|medium|high|xhigh|max)$")
 
 
 class ChatResponse(BaseModel):
@@ -125,7 +118,7 @@ app = FastAPI(
 @app.on_event("startup")
 async def startup():
     if not API_KEY:
-        raise RuntimeError("ANTHROPIC_API_KEY 未设置")
+        raise RuntimeError("DEEPSEEK_API_KEY 未设置")
 
 
 @app.get("/health")
@@ -137,34 +130,24 @@ async def health():
 async def chat(req: ChatRequest):
     """非流式问答。"""
     try:
-        response = client.messages.create(
+        response = client.chat.completions.create(
             model=req.model or MODEL,
             max_tokens=req.max_tokens,
-            system=[
-                {
-                    "type": "text",
-                    "text": SYSTEM_PROMPT,
-                    "cache_control": {"type": "ephemeral"},
-                }
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": req.question},
             ],
-            thinking={"type": "adaptive"},
-            output_config={"effort": req.effort},
-            messages=[{"role": "user", "content": req.question}],
         )
-    except anthropic.APIError as e:
-        raise HTTPException(status_code=e.status_code or 500, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
-    answer = next(
-        (b.text for b in response.content if b.type == "text"), ""
-    )
+    choice = response.choices[0]
     return ChatResponse(
-        answer=answer,
+        answer=choice.message.content or "",
         model=response.model,
         usage={
-            "input_tokens": response.usage.input_tokens,
-            "output_tokens": response.usage.output_tokens,
-            "cache_read_input_tokens": response.usage.cache_read_input_tokens or 0,
-            "cache_creation_input_tokens": response.usage.cache_creation_input_tokens or 0,
+            "input_tokens": response.usage.prompt_tokens if response.usage else 0,
+            "output_tokens": response.usage.completion_tokens if response.usage else 0,
         },
     )
 
@@ -175,24 +158,21 @@ async def chat_stream(req: ChatRequest):
 
     async def event_stream() -> AsyncGenerator[str, None]:
         try:
-            with client.messages.stream(
+            stream = client.chat.completions.create(
                 model=req.model or MODEL,
                 max_tokens=req.max_tokens,
-                system=[
-                    {
-                        "type": "text",
-                        "text": SYSTEM_PROMPT,
-                        "cache_control": {"type": "ephemeral"},
-                    }
+                messages=[
+                    {"role": "system", "content": SYSTEM_PROMPT},
+                    {"role": "user", "content": req.question},
                 ],
-                thinking={"type": "adaptive"},
-                output_config={"effort": req.effort},
-                messages=[{"role": "user", "content": req.question}],
-            ) as stream:
-                for text in stream.text_stream:
-                    yield f"data: {text}\n\n"
-                yield "data: [DONE]\n\n"
-        except anthropic.APIError as e:
+                stream=True,
+            )
+            for chunk in stream:
+                delta = chunk.choices[0].delta
+                if delta.content:
+                    yield f"data: {delta.content}\n\n"
+            yield "data: [DONE]\n\n"
+        except Exception as e:
             yield f"data: [ERROR] {e}\n\n"
 
     return StreamingResponse(
