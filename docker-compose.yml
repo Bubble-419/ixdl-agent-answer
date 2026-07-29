@@ -1,0 +1,11 @@
+services:
+  ixdl-api:
+    build: .
+    container_name: ixdl-api
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    # volumes:
+    #   - /path/to/ixdl-interaction-design:/app/.codex-skills/ixdl-interaction-design:ro
