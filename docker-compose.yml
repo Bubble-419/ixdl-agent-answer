@@ -7,5 +7,5 @@ services:
       - "8000:8000"
     env_file:
       - .env
-    # volumes:
-    #   - /path/to/ixdl-interaction-design:/app/.codex-skills/ixdl-interaction-design:ro
+    volumes:
+      - /root/ixdl-interaction-design:/app/knowledge:ro
