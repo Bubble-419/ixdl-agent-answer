@@ -129,7 +129,7 @@ async def chat(req: ChatRequest):
 
 @app.post("/chat/stream")
 async def chat_stream(req: ChatRequest):
-    """流式问答（SSE）。"""
+    """流式问答（SSE），支持 deepseek-reasoner 的推理过程。"""
 
     async def event_stream() -> AsyncGenerator[str, None]:
         try:
@@ -144,8 +144,14 @@ async def chat_stream(req: ChatRequest):
             )
             for chunk in stream:
                 delta = chunk.choices[0].delta
+
+                # deepseek-reasoner 的推理过程
+                if getattr(delta, "reasoning_content", None):
+                    yield f"data: [THINKING]{delta.reasoning_content}\n\n"
+
                 if delta.content:
                     yield f"data: {delta.content}\n\n"
+
             yield "data: [DONE]\n\n"
         except Exception as e:
             yield f"data: [ERROR] {e}\n\n"
