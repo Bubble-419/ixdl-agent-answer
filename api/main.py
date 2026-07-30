@@ -93,10 +93,10 @@ class ChatRequest(BaseModel):
         description="用户的交互设计问题",
         examples=["什么是缓冲式越界切换？", "捏合缩放和双击缩放各有什么优劣？"],
     )
-    model: Optional[str] = Field(
-        "",
+    model: str = Field(
+        default="",
         description="覆盖默认模型，如 deepseek-reasoner",
-        examples=[None, "deepseek-reasoner"],
+        examples=["", "deepseek-reasoner"],
     )
     max_tokens: int = Field(default=4096, ge=1, le=65536)
     stream: bool = Field(default=False, description="是否流式返回")
