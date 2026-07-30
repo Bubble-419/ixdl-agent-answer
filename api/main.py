@@ -24,7 +24,6 @@ load_dotenv()
 API_KEY = os.getenv("DEEPSEEK_API_KEY")
 API_BASE = os.getenv("DEEPSEEK_API_BASE", "https://api.deepseek.com")
 MODEL = os.getenv("MODEL", "deepseek-chat")
-KNOWLEDGE_BASE_PATH = os.getenv("KNOWLEDGE_BASE_PATH", "")
 
 # ── 路径解析 ──────────────────────────────────────────────────
 SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -38,44 +37,17 @@ def _load_skill_md() -> str:
     return SKILL_MD.read_text(encoding="utf-8")
 
 
-def _load_knowledge_base(base_path: str) -> Dict[str, str]:
-    chapters = {}
-    kb = Path(base_path)
-    if not kb.exists():
-        return chapters
-
-    chapters_dir = kb / "chapters"
-    if chapters_dir.is_dir():
-        for f in sorted(chapters_dir.glob("ch*.md")):
-            chapters[f.name] = f.read_text(encoding="utf-8")
-
-    for name in ["glossary.md", "patterns.md", "cheatsheet.md"]:
-        ref = kb / name
-        if ref.is_file():
-            chapters[name] = ref.read_text(encoding="utf-8")
-
-    return chapters
-
-
 def build_system_prompt() -> str:
+    """仅加载 SKILL.md，不内联知识库以控制内存用量。"""
     skill = _load_skill_md()
-    chapters = _load_knowledge_base(KNOWLEDGE_BASE_PATH)
-
-    if chapters:
-        kb_section = "\n\n---\n\n## 知识库内容（已内联）\n\n"
-        kb_section += "以下章节摘要已经直接提供给你，不需要再读取文件：\n\n"
-        for name, content in chapters.items():
-            kb_section += f"### {name}\n\n{content}\n\n"
-        return skill + kb_section
-    else:
-        note = (
-            "\n\n---\n\n"
-            "## 注意\n\n"
-            "当前为 API 模式，无法读取本地知识库文件。"
-            "请基于你的训练数据中关于《交互设计语言 (IxDL)》的知识来回答问题。"
-            "如果某个细节不确定，请诚实说明，不要编造。"
-        )
-        return skill + note
+    note = (
+        "\n\n---\n\n"
+        "## 注意\n\n"
+        "当前为精简模式，未加载完整知识库。"
+        "请基于你的训练数据中关于《交互设计语言 (IxDL)》的知识来回答问题。"
+        "如果某个细节不确定，请诚实说明，不要编造。"
+    )
+    return skill + note
 
 
 # ── 初始化 ────────────────────────────────────────────────────
