@@ -6,9 +6,11 @@ IxDL Agent Answer — FastAPI 封装
 文档: http://localhost:8000/docs
 """
 
+from __future__ import annotations
+
 import os
 from pathlib import Path
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Dict, Optional, Union
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
@@ -36,7 +38,7 @@ def _load_skill_md() -> str:
     return SKILL_MD.read_text(encoding="utf-8")
 
 
-def _load_knowledge_base(base_path: str) -> dict[str, str]:
+def _load_knowledge_base(base_path: str) -> Dict[str, str]:
     chapters = {}
     kb = Path(base_path)
     if not kb.exists():
@@ -91,8 +93,8 @@ class ChatRequest(BaseModel):
         description="用户的交互设计问题",
         examples=["什么是缓冲式越界切换？", "捏合缩放和双击缩放各有什么优劣？"],
     )
-    model: str | None = Field(
-        default=None,
+    model: Optional[str] = Field(
+        "",
         description="覆盖默认模型，如 deepseek-reasoner",
         examples=[None, "deepseek-reasoner"],
     )
@@ -112,6 +114,7 @@ app = FastAPI(
     title="IxDL Agent Answer",
     description="基于《交互设计语言》的结构化交互设计问答 API。",
     version="1.0.0",
+    servers=[{"url": "http://47.112.202.42:8000", "description": "IxDL API server"}],
 )
 
 
